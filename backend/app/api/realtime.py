@@ -4,8 +4,9 @@ import asyncio
 import json
 from typing import cast
 
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 
+from app.auth.dependencies import require_admin, require_authenticated
 from app.billing.entitlement_service import check_feature
 from app.billing.quota_service import consume
 from app.core.config import settings
@@ -126,7 +127,7 @@ def realtime_status() -> dict:
     return ok({"connections": get_realtime_connection_manager().snapshot()})
 
 
-@router.get("/events")
+@router.get("/events", dependencies=[Depends(require_authenticated)])
 def realtime_events(limit: int = Query(default=100, ge=1, le=500)) -> dict:
     events = get_realtime_broadcaster().recent_events(
         cast(RealtimeChannel, "events"), limit=limit
@@ -134,7 +135,7 @@ def realtime_events(limit: int = Query(default=100, ge=1, le=500)) -> dict:
     return ok({"events": events, "count": len(events), "max_retained": 500})
 
 
-@router.post("/mock-event")
+@router.post("/mock-event", dependencies=[Depends(require_admin)])
 async def mock_event(payload: dict) -> dict:
     envelope = build_event_envelope(
         event_type=str(payload.get("type", "system.mock")),

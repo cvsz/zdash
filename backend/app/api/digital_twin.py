@@ -1,5 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.auth.dependencies import require_authenticated, require_permission
+from app.auth.rbac import Permission
 from app.core.config import get_settings
 from app.core.responses import fail, ok
 from app.digital_twin.blast_radius import BlastRadiusService
@@ -11,7 +13,12 @@ from app.digital_twin.twin_graph import TwinGraphService
 from app.digital_twin.twin_report_service import TwinReportService
 from app.digital_twin.twin_snapshot_service import TwinSnapshotService
 
-router = APIRouter(prefix="/api/digital-twin", tags=["digital-twin"])
+router = APIRouter(
+    prefix="/api/digital-twin",
+    tags=["digital-twin"],
+    dependencies=[Depends(require_authenticated)],
+)
+_can_edit = Depends(require_permission(Permission.MANAGE_TENANCY))
 _registry = EntityRegistry()
 _rels = RelationshipService()
 _graph = TwinGraphService(_registry, _rels)
@@ -33,7 +40,7 @@ def status():
     return ok({"enabled": True, "mode": "advisory", "dry_run": True})
 
 
-@router.post("/entities")
+@router.post("/entities", dependencies=[_can_edit])
 def create_entity(entity: TwinEntity):
     return ok(_registry.create_entity(entity).model_dump())
 
@@ -53,7 +60,7 @@ def get_entity(entity_id: str):
     )
 
 
-@router.patch("/entities/{entity_id}")
+@router.patch("/entities/{entity_id}", dependencies=[_can_edit])
 def patch_entity(entity_id: str, patch: dict):
     o, w = _org_ws()
     e = _registry.update_entity(o, w, entity_id, patch)
@@ -62,7 +69,7 @@ def patch_entity(entity_id: str, patch: dict):
     )
 
 
-@router.post("/relationships")
+@router.post("/relationships", dependencies=[_can_edit])
 def create_rel(rel: TwinRelationship):
     return ok(_rels.create_relationship(rel).model_dump())
 
@@ -73,7 +80,7 @@ def list_rel():
     return ok({"items": [r.model_dump() for r in _rels.list_relationships(o, w)]})
 
 
-@router.delete("/relationships/{relationship_id}")
+@router.delete("/relationships/{relationship_id}", dependencies=[_can_edit])
 def del_rel(relationship_id: str):
     o, w = _org_ws()
     return ok({"deleted": _rels.delete_relationship(o, w, relationship_id)})
@@ -137,7 +144,7 @@ def blast_results():
     )
 
 
-@router.post("/snapshots")
+@router.post("/snapshots", dependencies=[_can_edit])
 def snapshot(body: dict):
     o, w = _org_ws()
     return ok(_snap.create_snapshot(o, w, body.get("name", "snapshot")).model_dump())
@@ -149,7 +156,7 @@ def snapshots():
     return ok({"items": [s.model_dump() for s in _snap.list_snapshots(o, w)]})
 
 
-@router.post("/reports")
+@router.post("/reports", dependencies=[_can_edit])
 def reports(body: dict):
     o, w = _org_ws()
     return ok(_report.generate_twin_report(o, w, body.get("name", "report")))

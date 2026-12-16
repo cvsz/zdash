@@ -1,10 +1,13 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.auth.dependencies import require_authenticated
 from app.core.responses import success_response
 from app.ops.health_analyzer import HealthAnalyzer
 from app.ops.ops_autopilot import OpsAutopilot
 
-router = APIRouter(prefix="/api/ops", tags=["ops"])
+router = APIRouter(
+    prefix="/api/ops", tags=["ops"], dependencies=[Depends(require_authenticated)]
+)
 ha = HealthAnalyzer()
 ap = OpsAutopilot(ha)
 

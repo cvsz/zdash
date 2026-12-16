@@ -61,6 +61,15 @@ def require_authenticated(user: AuthSession = Depends(get_current_user)) -> Auth
     return user
 
 
+def require_admin(user: AuthSession = Depends(get_current_user)) -> AuthSession:
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required",
+        )
+    return user
+
+
 def require_permission(permission: Permission):
     def _dependency(user: AuthSession = Depends(get_current_user)) -> AuthSession:
         if not has_permission(user.role, permission):

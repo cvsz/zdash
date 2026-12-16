@@ -1,5 +1,6 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.auth.dependencies import require_admin
 from app.core.responses import ok
 from app.launch.docs_publish_service import DocsPublishService
 from app.launch.invite_service import InviteService
@@ -45,7 +46,7 @@ def get_readiness():
     return ok(readiness.run_all_checks())
 
 
-@router.post("/release-notes/generate")
+@router.post("/release-notes/generate", dependencies=[Depends(require_admin)])
 def generate_release_notes(request: dict):
     return ok(
         notes.generate_release_notes(
@@ -54,7 +55,7 @@ def generate_release_notes(request: dict):
     )
 
 
-@router.post("/docs/publish")
+@router.post("/docs/publish", dependencies=[Depends(require_admin)])
 def publish_docs(request: dict):
     return ok(docs.publish_docs(bool(request.get("dry_run", True))))
 

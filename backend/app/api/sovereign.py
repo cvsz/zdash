@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from app.auth.dependencies import require_admin, require_authenticated
 from app.sovereign.compliance_dashboard import SovereignComplianceDashboard
 from app.sovereign.key_management_service import KeyManagementService
 from app.sovereign.models import (
@@ -26,7 +27,11 @@ def ok(data):
     return {"ok": True, "data": data, "error": None, "timestamp": ts()}
 
 
-router = APIRouter(prefix="/api/sovereign", tags=["sovereign"])
+router = APIRouter(
+    prefix="/api/sovereign",
+    tags=["sovereign"],
+    dependencies=[Depends(require_authenticated)],
+)
 regions = RegionRegistry()
 residency = ResidencyEngine()
 profiles = SovereignProfileService()
@@ -52,7 +57,7 @@ def list_regions():
     return ok([r.model_dump() for r in regions.list_regions()])
 
 
-@router.post("/regions")
+@router.post("/regions", dependencies=[Depends(require_admin)])
 def create_region(region: RegionRecord):
     return ok(regions.register_region(region).model_dump())
 
@@ -62,7 +67,7 @@ def list_rules():
     return ok([r.model_dump() for r in residency.list_rules()])
 
 
-@router.post("/residency/rules")
+@router.post("/residency/rules", dependencies=[Depends(require_admin)])
 def create_rule(rule: DataResidencyRule):
     return ok(residency.create_rule(rule).model_dump())
 
@@ -99,17 +104,17 @@ def list_profiles():
     return ok([p.model_dump() for p in profiles.list_profiles()])
 
 
-@router.post("/profiles")
+@router.post("/profiles", dependencies=[Depends(require_admin)])
 def create_profile(profile: SovereignDeploymentProfile):
     return ok(profiles.create_profile(profile).model_dump())
 
 
-@router.post("/profiles/{profile_id}/activate")
+@router.post("/profiles/{profile_id}/activate", dependencies=[Depends(require_admin)])
 def activate(profile_id: str):
     return ok(profiles.activate_profile(profile_id).model_dump())
 
 
-@router.post("/profiles/{profile_id}/disable")
+@router.post("/profiles/{profile_id}/disable", dependencies=[Depends(require_admin)])
 def disable(profile_id: str):
     return ok(profiles.disable_profile(profile_id).model_dump())
 
@@ -125,7 +130,7 @@ class KeyReq(BaseModel):
     key_ref: str
 
 
-@router.post("/kms/register-key-ref")
+@router.post("/kms/register-key-ref", dependencies=[Depends(require_admin)])
 def register_key(req: KeyReq):
     return ok(
         kms.register_key_ref(
@@ -138,7 +143,7 @@ def register_key(req: KeyReq):
     )
 
 
-@router.post("/kms/test")
+@router.post("/kms/test", dependencies=[Depends(require_admin)])
 def test_kms():
     return ok(kms.test_kms_connection())
 
@@ -148,7 +153,7 @@ def list_bundles():
     return ok([b.model_dump() for b in bundles.list_bundles()])
 
 
-@router.post("/policy-bundles")
+@router.post("/policy-bundles", dependencies=[Depends(require_admin)])
 def create_bundle(bundle: PolicyBundle):
     return ok(bundles.create_bundle(bundle).model_dump())
 

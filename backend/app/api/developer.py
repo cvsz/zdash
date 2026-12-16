@@ -1,5 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.auth.dependencies import require_admin
+from app.auth.models import AuthSession
 from app.core.responses import ok
 from app.developer.api_key_service import service
 from app.developer.models import ApiKeyCreateRequest
@@ -16,7 +18,7 @@ def status():
     return ok({"enabled": True, "sandbox_default": True})
 
 
-@router.get("/api-keys")
+@router.get("/api-keys", dependencies=[Depends(require_admin)])
 def list_api_keys():
     return ok(
         [k.model_dump(exclude={"key_hash"}) for k in service.list_api_keys(_tenant())]
@@ -24,5 +26,7 @@ def list_api_keys():
 
 
 @router.post("/api-keys")
-def create_api_key(request: ApiKeyCreateRequest):
-    return ok(service.create_api_key(request, "system", _tenant()).model_dump())
+def create_api_key(
+    request: ApiKeyCreateRequest, user: AuthSession = Depends(require_admin)
+):
+    return ok(service.create_api_key(request, user.username, _tenant()).model_dump())
