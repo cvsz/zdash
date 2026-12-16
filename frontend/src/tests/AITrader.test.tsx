@@ -1,10 +1,21 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AITraderSimulationCard from "../components/trading/AITraderSimulationCard";
 
 describe("AI Trader Control Plane", () => {
+  // Fail requests at once so the card uses its mock data and never reaches a real local backend.
+  beforeEach(() => {
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("offline in tests");
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("renders simulation-only controls, strategies, compare, and dry-run wording", async () => {
     const user = userEvent.setup();
     render(<AITraderSimulationCard />);
