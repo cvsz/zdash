@@ -29,8 +29,16 @@ class RealtimeConnectionManager:
             channel: {} for channel in CHANNELS
         }
 
-    async def connect(self, channel: RealtimeChannel, websocket: WebSocket) -> str:
-        await websocket.accept()
+    async def connect(
+        self,
+        channel: RealtimeChannel,
+        websocket: WebSocket,
+        subprotocol: str | None = None,
+    ) -> str:
+        if subprotocol:
+            await websocket.accept(subprotocol=subprotocol)
+        else:
+            await websocket.accept()
         now = time.time()
         client_id = str(uuid4())
         connection = ManagedConnection(

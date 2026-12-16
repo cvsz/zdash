@@ -14,6 +14,7 @@ from fastapi import (
 from app.auth.dependencies import get_current_user
 from app.auth.jwt import decode_token
 from app.auth.models import AuthSession
+from app.auth.websocket import offered_bearer_subprotocol, reject_websocket
 from app.core.config import get_settings
 from app.core.responses import ok
 
@@ -145,11 +146,10 @@ def _authenticate_websocket(websocket: WebSocket) -> AuthSession | None:
 async def ws_collab(websocket: WebSocket, workspace_id: str):
     auth_session = _authenticate_websocket(websocket)
     if auth_session is None:
-        await websocket.accept()
-        await websocket.close(code=1008, reason="Unauthorized")
+        await reject_websocket(websocket)
         return
 
-    await websocket.accept()
+    await websocket.accept(subprotocol=offered_bearer_subprotocol(websocket))
     try:
         while True:
             raw = await websocket.receive_text()

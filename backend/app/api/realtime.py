@@ -5,8 +5,14 @@ import json
 from typing import cast
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
 
 from app.auth.dependencies import require_admin, require_authenticated
+from app.auth.websocket import (
+    authenticate_websocket,
+    offered_bearer_subprotocol,
+    reject_websocket,
+)
 from app.billing.entitlement_service import check_feature
 from app.billing.quota_service import consume
 from app.core.config import settings
@@ -26,6 +32,10 @@ router = APIRouter(prefix="/api/realtime", tags=["realtime"])
 
 @router.websocket("/ws")
 async def ws_realtime(websocket: WebSocket) -> None:
+    if await run_in_threadpool(authenticate_websocket, websocket) is None:
+        await reject_websocket(websocket)
+        return
+
     org_id = websocket.headers.get(settings.tenant_header_name, "default")
     ws_id = websocket.headers.get(settings.workspace_header_name, "default")
 
@@ -46,7 +56,9 @@ async def ws_realtime(websocket: WebSocket) -> None:
     broadcaster = get_realtime_broadcaster()
     heartbeat = get_realtime_heartbeat()
     heartbeat.start()
-    client_id = await manager.connect("events", websocket)
+    client_id = await manager.connect(
+        "events", websocket, offered_bearer_subprotocol(websocket)
+    )
     try:
         for payload in broadcaster.recent_events("events", limit=150):
             await websocket.send_json(payload)
@@ -79,6 +91,10 @@ async def ws_channel(websocket: WebSocket, channel: str) -> None:
         await websocket.close(code=4003, reason="CHANNEL_NOT_ALLOWED")
         return
 
+    if await run_in_threadpool(authenticate_websocket, websocket) is None:
+        await reject_websocket(websocket)
+        return
+
     org_id = websocket.headers.get(settings.tenant_header_name, "default")
     ws_id = websocket.headers.get(settings.workspace_header_name, "default")
 
@@ -101,7 +117,9 @@ async def ws_channel(websocket: WebSocket, channel: str) -> None:
     heartbeat.start()
 
     chan = cast(RealtimeChannel, channel)
-    client_id = await manager.connect(chan, websocket)
+    client_id = await manager.connect(
+        chan, websocket, offered_bearer_subprotocol(websocket)
+    )
     try:
         for payload in broadcaster.recent_events(chan, limit=150):
             await websocket.send_json(payload)

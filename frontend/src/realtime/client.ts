@@ -1,3 +1,4 @@
+import { readStoredSession } from "../api/auth";
 import { apiClientConfig } from "../api/client";
 import { isPublicDemo } from "../config/runtime";
 import { computeReconnectDelay } from "./reconnect";
@@ -281,7 +282,9 @@ export class RealtimeClientManager {
     this.clearReconnectTimers(runtime);
     this.emitStatus(runtime);
 
-    const socket = new WebSocket(`${this.wsBaseUrl}${CHANNEL_PATHS[runtime.channel]}`);
+    const url = `${this.wsBaseUrl}${CHANNEL_PATHS[runtime.channel]}`;
+    const token = readStoredSession()?.accessToken?.trim();
+    const socket = token ? new WebSocket(url, ["bearer", token]) : new WebSocket(url);
     runtime.socket = socket;
 
     socket.onopen = () => {

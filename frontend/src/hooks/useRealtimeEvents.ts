@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { readStoredSession } from "../api/auth";
 import { getLogs } from "../api/endpoints";
 import { isPublicDemo } from "../config/runtime";
 import type { EventLog } from "../api/types";
@@ -65,7 +66,8 @@ export function useRealtimeEvents() {
     };
 
     try {
-      ws = new WebSocket(wsUrl);
+      const token = readStoredSession()?.accessToken?.trim();
+      ws = token ? new WebSocket(wsUrl, ["bearer", token]) : new WebSocket(wsUrl);
       ws.onopen = () => {
         if (mounted) setStatus("connected");
       };

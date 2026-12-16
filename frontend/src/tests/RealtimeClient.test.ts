@@ -4,7 +4,12 @@ import {
   getRealtimeClientManager,
   resetRealtimeClientManager,
 } from "../realtime/client";
+import { readStoredSession } from "../api/auth";
 import type { RealtimeChannel } from "../realtime/types";
+
+vi.mock("../api/auth", () => ({
+  readStoredSession: vi.fn(() => null),
+}));
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = [];
@@ -19,8 +24,11 @@ class FakeWebSocket {
   onerror: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
 
-  constructor(url: string) {
+  protocols?: string | string[];
+
+  constructor(url: string, protocols?: string | string[]) {
     this.url = url;
+    this.protocols = protocols;
     FakeWebSocket.instances.push(this);
   }
   send() {}
@@ -73,6 +81,13 @@ describe("RealtimeClient", () => {
     const mgr = getRealtimeClientManager();
     mgr.subscribe("content", vi.fn());
     expect(FakeWebSocket.instances[0]?.url).toMatch(/\/api\/realtime\/ws\/content$/);
+  });
+
+  it("sends the signed-in token as a subprotocol, never in the URL", () => {
+    vi.mocked(readStoredSession).mockReturnValueOnce({ accessToken: "tok" } as ReturnType<typeof readStoredSession>);
+    getRealtimeClientManager().subscribe("events", vi.fn());
+    expect(FakeWebSocket.instances[0]?.protocols).toEqual(["bearer", "tok"]);
+    expect(FakeWebSocket.instances[0]?.url).not.toContain("tok");
   });
 
   it("returns disabled state when VITE_REALTIME_ENABLED=false", () => {
