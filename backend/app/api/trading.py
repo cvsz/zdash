@@ -42,17 +42,24 @@ def validate_signal(
     return ok(validation.model_dump(mode="json"))
 
 
-@router.post("/dry-run-execute")
-def dry_run_execute(
-    req: ExecutionRequest,
-    _: object = Depends(require_permission(Permission.RUN_DRY_RUN_TRADING)),
-) -> dict:
+def _execute_dry_run(req: ExecutionRequest) -> dict:
     dry_run_request = req.model_copy(update={"dry_run": True, "confirmation": False})
     result = service.execution_engine.execute(dry_run_request)
     return ok(result.model_dump(mode="json"))
 
 
+@router.post("/dry-run-execute")
+def dry_run_execute(
+    req: ExecutionRequest,
+    _: object = Depends(require_permission(Permission.RUN_DRY_RUN_TRADING)),
+) -> dict:
+    return _execute_dry_run(req)
+
+
 # Backward-compatible alias used by older clients.
 @router.post("/dry-run")
-def dry_run_execute_legacy(req: ExecutionRequest) -> dict:
-    return dry_run_execute(req)
+def dry_run_execute_legacy(
+    req: ExecutionRequest,
+    _: object = Depends(require_permission(Permission.RUN_DRY_RUN_TRADING)),
+) -> dict:
+    return _execute_dry_run(req)
