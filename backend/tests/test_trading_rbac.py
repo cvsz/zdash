@@ -70,7 +70,11 @@ def test_legacy_dry_run_preserves_safe_execution_flags(client, monkeypatch):
 
     class Result:
         def model_dump(self, mode="python"):
-            return {"ok": True, "status": "simulated", "dry_run": captured["request"].dry_run}
+            return {
+                "ok": True,
+                "status": "simulated",
+                "dry_run": captured["request"].dry_run,
+            }
 
     def fake_execute(request):
         captured["request"] = request
