@@ -52,7 +52,10 @@ def dry_run_execute(
     return ok(result.model_dump(mode="json"))
 
 
-# Backward-compatible alias used by older clients.
+# Backward-compatible alias used by older clients. Keep the same RBAC gate.
 @router.post("/dry-run")
-def dry_run_execute_legacy(req: ExecutionRequest) -> dict:
-    return dry_run_execute(req)
+def dry_run_execute_legacy(
+    req: ExecutionRequest,
+    user: object = Depends(require_permission(Permission.RUN_DRY_RUN_TRADING)),
+) -> dict:
+    return dry_run_execute(req, user)
